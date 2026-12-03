@@ -653,3 +653,27 @@ def test_only_the_reviewer_who_accepted_may_withdraw_it(
         ]
         == "resolved"
     )
+
+
+def test_comment_threading_parent_id_and_cross_curation_rejection(
+    client: TestClient,
+    reviewer: UserNew,
+    test_user_curator: UserNew,
+    test_curation: CurationNew,
+) -> None:
+    root = _comment(client, reviewer, test_curation, body="Verify PMID 12345")
+    reply = _comment(
+        client,
+        test_user_curator,
+        test_curation,
+        body="Checked and confirmed",
+        parent_id=root["id"],
+    )
+    assert reply["parent_id"] == root["id"]
+
+    bad = client.post(
+        _url(test_curation),
+        json={"item_path": "a", "body": "orphan", "parent_id": str(uuid4())},
+        headers=_auth(reviewer),
+    )
+    assert bad.status_code == 422

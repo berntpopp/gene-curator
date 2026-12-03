@@ -117,6 +117,12 @@ def create_review_comment(
         review = db.get(Review, payload.review_id)
         if review is None or review.curation_id != curation_id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown review")
+    if payload.parent_id is not None:
+        parent = db.get(ReviewItemComment, payload.parent_id)
+        if parent is None or parent.curation_id != curation_id:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown parent comment"
+            )
     comment = ReviewItemComment(
         curation_id=curation_id, author_id=current_user.id, **payload.model_dump()
     )

@@ -3,11 +3,18 @@
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
         <v-card :loading="loading">
-          <v-card-title class="text-title-large">Connect an MCP client</v-card-title>
+          <v-card-title class="text-title-large">
+            {{ identityOnly ? 'Sign in with Gene Curator' : 'Connect an MCP client' }}
+          </v-card-title>
           <v-card-text>
             <v-alert v-if="error" type="error" data-test="consent-error">{{ error }}</v-alert>
             <template v-else-if="request">
-              <p class="text-body-large mb-4">
+              <p v-if="identityOnly" class="text-body-large mb-4">
+                <strong>{{ request.client_name }}</strong> wants to verify your Gene Curator
+                identity (name, email, ORCID, and scope memberships). It will not receive API write
+                access.
+              </p>
+              <p v-else class="text-body-large mb-4">
                 <strong>{{ request.client_name }}</strong> wants to act as you in Gene Curator, with
                 exactly your permissions{{ readOnly ? ', read-only' : '' }}.
               </p>
@@ -56,6 +63,12 @@
   const loading = ref(true)
   const deciding = ref(false)
   const readOnly = computed(() => !request.value?.scopes.includes('write'))
+  const identityOnly = computed(() => {
+    const scopes = request.value?.scopes ?? []
+    return (
+      scopes.length > 0 && scopes.every(s => s === 'openid' || s === 'profile' || s === 'email')
+    )
+  })
   const url = `/oauth/authorizations/${encodeURIComponent(id)}`
 
   onMounted(async () => {

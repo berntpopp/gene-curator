@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/setup-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup Password
+         * @description Redeem a single-use password-setup token for a provisioned account.
+         */
+        post: operations["setup_password_api_v1_auth_setup_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -804,15 +824,35 @@ export interface paths {
         };
         /**
          * Get Oauth Authorization
-         * @description OAuth consent: the client and access an MCP client asks for.
+         * @description OAuth consent: the client and access an OAuth client asks for.
          */
         get: operations["get_oauth_authorization_api_v1_oauth_authorizations__request_id__get"];
         put?: never;
         /**
          * Decide Oauth Authorization
-         * @description OAuth consent: approve or deny an MCP client's access to your account.
+         * @description OAuth consent: approve or deny an OAuth client's access to your account.
          */
         post: operations["decide_oauth_authorization_api_v1_oauth_authorizations__request_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth/userinfo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Oauth Userinfo
+         * @description OIDC UserInfo endpoint returning identity and active scope memberships.
+         */
+        get: operations["get_oauth_userinfo_api_v1_oauth_userinfo_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8752,7 +8792,7 @@ export interface components {
         NotificationType: "review_assigned" | "review_completed" | "revision_requested" | "curation_approved" | "curation_rejected" | "scope_membership_added";
         /**
          * OAuthAuthorizationRequest
-         * @description A pending MCP client authorization, as the consent page shows it.
+         * @description A pending OAuth client authorization, as the consent page shows it.
          */
         OAuthAuthorizationRequest: {
             /** Client Name */
@@ -8774,6 +8814,41 @@ export interface components {
         OAuthConsentRedirect: {
             /** Redirect Url */
             redirect_url: string;
+        };
+        /**
+         * OAuthUserInfo
+         * @description OIDC-compatible identity claims for the authenticated user.
+         */
+        OAuthUserInfo: {
+            /** Sub */
+            sub: string;
+            /** Name */
+            name?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Orcid Id */
+            orcid_id?: string | null;
+            /** Institution */
+            institution?: string | null;
+            /** Role */
+            role: string;
+            /** Scopes */
+            scopes: components["schemas"]["OAuthUserScope"][];
+        };
+        /**
+         * OAuthUserScope
+         * @description Active scope membership returned in OIDC UserInfo.
+         */
+        OAuthUserScope: {
+            /**
+             * Scope Id
+             * Format: uuid
+             */
+            scope_id: string;
+            /** Scope Name */
+            scope_name: string;
+            /** Role */
+            role: string;
         };
         /**
          * OMIMDiseaseResult
@@ -9003,6 +9078,16 @@ export interface components {
         PasswordChange: {
             /** Current Password */
             current_password: string;
+            /** New Password */
+            new_password: string;
+        };
+        /**
+         * PasswordSetupRequest
+         * @description Redeem a single-use password-setup token issued during account provisioning.
+         */
+        PasswordSetupRequest: {
+            /** Token */
+            token: string;
             /** New Password */
             new_password: string;
         };
@@ -10174,6 +10259,8 @@ export interface components {
             curation_id: string;
             /** Review Id */
             review_id: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
             /** Item Path */
             item_path: string;
             /** Body */
@@ -10212,6 +10299,8 @@ export interface components {
             body?: string | null;
             /** Review Id */
             review_id?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
             /**
              * Kind
              * @default query
@@ -10920,17 +11009,27 @@ export interface components {
             notes?: string | null;
             /**
              * User Id
-             * @description UUID of existing user to invite (direct invitation)
+             * @description Existing user UUID
              */
             user_id?: string | null;
             /**
              * Email
-             * @description Email address for external invitation (future feature)
+             * @description Email to match or provision
              */
             email?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Orcid Id */
+            orcid_id?: string | null;
+            /** Institution */
+            institution?: string | null;
+            /** Provision User */
+            provision_user?: boolean | null;
+            /** Auto Accept */
+            auto_accept?: boolean | null;
             /**
              * Team Id
-             * @description Optional team ID for group-based memberships (future feature)
+             * @description Optional team ID
              */
             team_id?: string | null;
         };
@@ -11040,6 +11139,17 @@ export interface components {
              * @description Whether invitation is pending acceptance
              */
             is_pending: boolean;
+            /**
+             * User Created
+             * @description True when a new user account was provisioned as part of this call
+             * @default false
+             */
+            user_created: boolean;
+            /**
+             * Setup Url
+             * @description One-time password setup URL returned only when user_created=True
+             */
+            setup_url?: string | null;
         };
         /**
          * ScopeMembershipUpdate
@@ -11836,6 +11946,12 @@ export interface components {
             is_agent: boolean;
             /** Id */
             id: string;
+            /** Institution */
+            institution?: string | null;
+            /** Orcid Id */
+            orcid_id?: string | null;
+            /** Expertise Areas */
+            expertise_areas?: string[] | null;
             /**
              * Created At
              * Format: date-time
@@ -11862,6 +11978,12 @@ export interface components {
             role?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Institution */
+            institution?: string | null;
+            /** Orcid Id */
+            orcid_id?: string | null;
+            /** Expertise Areas */
+            expertise_areas?: string[] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -13004,6 +13126,41 @@ export interface operations {
             };
         };
     };
+    setup_password_api_v1_auth_setup_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     logout_api_v1_auth_logout_post: {
         parameters: {
             query?: never;
@@ -13929,6 +14086,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_oauth_userinfo_api_v1_oauth_userinfo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthUserInfo"];
                 };
             };
         };

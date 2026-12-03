@@ -2,7 +2,9 @@
 User CRUD operations.
 """
 
+import secrets
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -11,7 +13,11 @@ from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
 from app.core.search_text import escape_like
-from app.core.security import get_password_hash, verify_password
+from app.core.security import (
+    get_password_hash,
+    hash_personal_access_token,
+    verify_password,
+)
 from app.crud.base import CRUDBase
 from app.models import ScopeMembership, UserNew as User, UserRoleNew as UserRole
 from app.schemas.auth import UserCreate, UserUpdate
@@ -29,6 +35,71 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         """Get user by email address."""
         stmt = select(User).where(User.email == email)
         return db.execute(stmt).scalars().first()
+
+    def get_by_email_case_insensitive(self, db: Session, *, email: str) -> User | None:
+        """Get user by lowercase-normalized email address."""
+        stmt = select(User).where(func.lower(User.email) == email.strip().lower())
+        return db.execute(stmt).scalars().first()
+
+    def get_by_orcid(self, db: Session, *, orcid_id: str) -> User | None:
+        """Get user by ORCID identifier."""
+        stmt = select(User).where(User.orcid_id == orcid_id.strip())
+        return db.execute(stmt).scalars().first()
+
+    def create_provisioned_user(
+        self,
+        db: Session,
+        *,
+        email: str,
+        name: str,
+        orcid_id: str | None = None,
+        institution: str | None = None,
+        validity_days: int = 7,
+    ) -> tuple[User, str]:
+        """Create an active user with an unusable password and a 7-day setup token."""
+        raw_token = secrets.token_urlsafe(32)
+        db_obj = User(
+            email=email.strip().lower(),
+            hashed_password=get_password_hash(secrets.token_urlsafe(48)),
+            name=name.strip(),
+            role="user",
+            institution=institution.strip() if institution else None,
+            orcid_id=orcid_id.strip() if orcid_id else None,
+            expertise_areas=[],
+            is_active=True,
+            is_agent=False,
+            password_setup_token_hash=hash_personal_access_token(raw_token),
+            password_setup_expires_at=datetime.now(UTC) + timedelta(days=validity_days),
+        )
+        db.add(db_obj)
+        db.flush()
+        return db_obj, raw_token
+
+    def redeem_password_setup_token(
+        self, db: Session, *, token: str, new_password: str
+    ) -> User | None:
+        """Redeem a single-use password setup token; returns the user or None."""
+        token_hash = hash_personal_access_token(token)
+        user = (
+            db.execute(select(User).where(User.password_setup_token_hash == token_hash))
+            .scalars()
+            .first()
+        )
+        if user is None or not user.is_active or user.is_agent:
+            return None
+        expires = user.password_setup_expires_at
+        if expires is None:
+            return None
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        if expires < datetime.now(UTC):
+            return None
+        user.hashed_password = get_password_hash(new_password)
+        user.password_setup_token_hash = None
+        user.password_setup_expires_at = None
+        db.commit()
+        db.refresh(user)
+        return user
 
     def create(self, db: Session, *, obj_in: UserCreate) -> User:
         """Create a new user with hashed password."""

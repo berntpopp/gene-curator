@@ -43,12 +43,18 @@ class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     role: str | None = None
     is_active: bool | None = None
+    institution: str | None = Field(default=None, max_length=255)
+    orcid_id: str | None = Field(default=None, max_length=50)
+    expertise_areas: list[str] | None = None
 
 
 class UserResponse(UserBase):
     """Schema for user responses (excludes sensitive data)."""
 
     id: str | uuid.UUID
+    institution: str | None = None
+    orcid_id: str | None = None
+    expertise_areas: list[str] | None = None
     created_at: datetime
     updated_at: datetime
     last_login: datetime | None = None
@@ -84,4 +90,11 @@ class PasswordChange(BaseModel):
     """Schema for password change."""
 
     current_password: str
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class PasswordSetupRequest(BaseModel):
+    """Redeem a single-use password-setup token issued during account provisioning."""
+
+    token: str = Field(..., min_length=16, max_length=256)
     new_password: str = Field(..., min_length=8, max_length=128)

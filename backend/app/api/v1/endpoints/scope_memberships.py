@@ -22,6 +22,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.capabilities import MANAGE_MEMBERS, VIEW, audit
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import (
     get_current_active_user,
@@ -67,7 +68,18 @@ def _other_active_admins(db: Session, scope_id: UUID, membership_id: UUID) -> in
     return count or 0
 
 
-def _new_member_response(membership: ScopeMembership) -> ScopeMembershipResponse:
+def _new_member_response(
+    membership: ScopeMembership,
+    *,
+    user: UserNew | None = None,
+    user_created: bool = False,
+    setup_token: str | None = None,
+) -> ScopeMembershipResponse:
+    setup_url = (
+        f"{settings.GENE_CURATOR_FRONTEND_URL.rstrip('/')}/setup-password?token={setup_token}"
+        if setup_token
+        else None
+    )
     return ScopeMembershipResponse(
         id=membership.id,
         scope_id=membership.scope_id,
@@ -80,10 +92,13 @@ def _new_member_response(membership: ScopeMembership) -> ScopeMembershipResponse
         is_pending=membership.accepted_at is None,
         team_id=membership.team_id,
         notes=membership.notes,
-        user_username=None,
-        user_email=None,
-        user_full_name=None,
-        user_orcid=None,
+        user_username=user.name if user else None,
+        user_email=user.email if user else None,
+        user_full_name=user.name if user else None,
+        user_orcid=user.orcid_id if user else None,
+        user_is_agent=user.is_agent if user else False,
+        user_created=user_created,
+        setup_url=setup_url,
     )
 
 
@@ -203,7 +218,12 @@ def invite_member(
     # a token adding a reviewer it controls would lift the approval gate (#560)
     require_signed_in_approver(request, scope, "Member changes")
     try:
-        membership = scope_membership_crud.create_invitation(
+        (
+            membership,
+            target_user,
+            user_created,
+            setup_token,
+        ) = scope_membership_crud.create_invitation_with_provisioning(
             db,
             scope_id=scope_id,
             invited_by_id=current_user.id,
@@ -214,16 +234,20 @@ def invite_member(
             "Scope membership invitation created",
             scope_id=str(scope_id),
             scope_name=scope.name,
-            invited_user_id=str(invitation_in.user_id)
-            if invitation_in.user_id
-            else None,
-            invited_email=invitation_in.email,
+            invited_user_id=str(target_user.id),
+            invited_email=target_user.email,
             role=invitation_in.role.value,
             invited_by=str(current_user.id),
             invited_by_username=current_user.name,
+            user_created=user_created,
         )
 
-        return _new_member_response(membership)
+        return _new_member_response(
+            membership,
+            user=target_user,
+            user_created=user_created,
+            setup_token=setup_token,
+        )
 
     except ValueError as e:
         logger.warning(
@@ -268,7 +292,12 @@ def add_member(
             detail="You cannot add yourself to a scope",
         )
     try:
-        membership = scope_membership_crud.create_invitation(
+        (
+            membership,
+            target_user,
+            user_created,
+            setup_token,
+        ) = scope_membership_crud.create_invitation_with_provisioning(
             db,
             scope_id=scope_id,
             invited_by_id=current_user.id,
@@ -282,11 +311,17 @@ def add_member(
     logger.info(
         "Scope member added directly",
         scope_id=str(scope_id),
-        user_id=str(member_in.user_id),
+        user_id=str(target_user.id),
         role=member_in.role.value,
         added_by=str(current_user.id),
+        user_created=user_created,
     )
-    return _new_member_response(membership)
+    return _new_member_response(
+        membership,
+        user=target_user,
+        user_created=user_created,
+        setup_token=setup_token,
+    )
 
 
 @router.post(

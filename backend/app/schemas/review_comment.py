@@ -29,6 +29,7 @@ class ReviewCommentCreate(BaseModel):
     item_path: str = Field(..., min_length=1, max_length=500)
     body: str | None = Field(None, min_length=1, max_length=REVIEW_TEXT_MAX)
     review_id: UUID | None = None
+    parent_id: UUID | None = None
     kind: CommentKind = "query"
 
     _clean = field_validator("item_path", "body")(
@@ -63,6 +64,7 @@ class ReviewComment(BaseModel):
     id: UUID
     curation_id: UUID
     review_id: UUID | None
+    parent_id: UUID | None = None
     item_path: str
     body: str
     author_id: UUID

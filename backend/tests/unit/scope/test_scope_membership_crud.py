@@ -72,10 +72,10 @@ def test_create_invitation_is_pending_with_expiry(db_session: Session) -> None:
 
 
 def test_email_only_invitation_is_refused_cleanly(db_session: Session) -> None:
-    """Regression: email-only invites used to hit a NOT NULL violation (HTTP 500)."""
+    """Regression: unknown email without provision_user=True raises ValueError (HTTP 400)."""
     scope = make_scope(db_session)
 
-    with pytest.raises(ValueError, match="not supported"):
+    with pytest.raises(ValueError, match="No matching user found"):
         scope_membership_crud.create_invitation(
             db_session,
             scope_id=scope.id,

@@ -33,6 +33,9 @@ class ReviewItemComment(Base):
     review_id: Mapped[PyUUID | None] = mapped_column(
         compatible_uuid(), ForeignKey("reviews.id", ondelete="SET NULL")
     )
+    parent_id: Mapped[PyUUID | None] = mapped_column(
+        compatible_uuid(), ForeignKey("review_item_comments.id", ondelete="CASCADE")
+    )
     item_path: Mapped[str] = mapped_column(Text, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     author_id: Mapped[PyUUID] = mapped_column(

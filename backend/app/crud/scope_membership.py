@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import ScopeRole
 from app.core.logging import get_logger
 from app.crud.base import CRUDBase
+from app.crud.user import user_crud
 from app.models import (
     AuditLogNew,
     NotificationNew,
@@ -60,39 +61,11 @@ class ScopeMembershipCRUD(
     role management, and member queries with user details.
     """
 
-    def create_invitation(
-        self,
-        db: Session,
-        *,
-        scope_id: UUID,
-        invited_by_id: UUID,
-        obj_in: ScopeMembershipCreate,
-        direct: bool = False,
-    ) -> ScopeMembership:
-        """
-        Create a new scope membership invitation.
-
-        direct=True adds the member already accepted, audited, and notifies them.
-
-        Args:
-            db: Database session
-            scope_id: Scope UUID
-            invited_by_id: UUID of user creating invitation
-            obj_in: Invitation data (user_id or email, role, notes)
-
-        Returns:
-            Created ScopeMembership object (pending acceptance if user exists)
-
-        Raises:
-            ValueError: If user_id provided but user doesn't exist
-            ValueError: If user is already a member
-        """
-        # Email-only invitations are not implemented (membership.user_id is NOT NULL)
-        if obj_in.user_id is None:
-            raise ValueError("Email invitations are not supported yet; provide user_id")
-
-        # Validate user exists if user_id provided
-        if obj_in.user_id:
+    def _resolve_target_user(
+        self, db: Session, *, scope_id: UUID, obj_in: ScopeMembershipCreate
+    ) -> tuple[UserNew, bool, str | None]:
+        """Resolve an existing user by id/ORCID/email, or provision one if requested."""
+        if obj_in.user_id is not None:
             user = (
                 db.execute(select(UserNew).where(UserNew.id == obj_in.user_id))
                 .scalars()
@@ -105,63 +78,93 @@ class ScopeMembershipCRUD(
                     scope_id=str(scope_id),
                 )
                 raise ValueError("User not found")
+            return user, False, None
 
-            # Check if user is already a member
-            existing = (
-                db.execute(
-                    select(ScopeMembership).where(
-                        ScopeMembership.scope_id == scope_id,
-                        ScopeMembership.user_id == obj_in.user_id,
-                    )
-                )
-                .scalars()
-                .first()
-            )
-            pending = existing is not None and existing.accepted_at is None
-            expired = pending and is_invitation_expired(
-                existing.expires_at if existing else None, datetime.now(UTC)
-            )
-            # a removed row or an expired invitation is reused by both paths; a pending
-            # invitation only by a direct add
-            if (
-                existing
-                and existing.is_active
-                and not (expired or (direct and pending))
-            ):
-                logger.warning(
-                    "Invitation creation failed: user already a member",
-                    user_id=str(obj_in.user_id),
-                    scope_id=str(scope_id),
-                    existing_membership_id=str(existing.id),
-                )
-                raise ValueError(
-                    "User already has a pending invitation to this scope"
-                    if pending
-                    else "User is already a member of this scope"
-                )
+        user = None
+        if obj_in.orcid_id:
+            user = user_crud.get_by_orcid(db, orcid_id=obj_in.orcid_id)
+        if user is None and obj_in.email:
+            user = user_crud.get_by_email_case_insensitive(db, email=str(obj_in.email))
+        if user is not None:
+            if obj_in.orcid_id and not user.orcid_id:
+                user.orcid_id = obj_in.orcid_id.strip()
+            if obj_in.institution and not user.institution:
+                user.institution = obj_in.institution.strip()
+            return user, False, None
 
-        # Create membership - always pending, user must explicitly accept
-        # GitHub-style: invitations require explicit acceptance
+        if not obj_in.provision_user or not obj_in.email:
+            raise ValueError(
+                "No matching user found; pass provision_user=true with an email to create one"
+            )
+        fallback_name = obj_in.name or str(obj_in.email).split("@", 1)[0]
+        created, setup_token = user_crud.create_provisioned_user(
+            db,
+            email=str(obj_in.email),
+            name=fallback_name,
+            orcid_id=obj_in.orcid_id,
+            institution=obj_in.institution,
+        )
+        return created, True, setup_token
+
+    def create_invitation_with_provisioning(
+        self,
+        db: Session,
+        *,
+        scope_id: UUID,
+        invited_by_id: UUID,
+        obj_in: ScopeMembershipCreate,
+        direct: bool = False,
+    ) -> tuple[ScopeMembership, UserNew, bool, str | None]:
+        """Create a scope invitation/membership, optionally provisioning the user."""
+        effective_direct = direct or bool(obj_in.auto_accept)
+        user, user_created, setup_token = self._resolve_target_user(
+            db, scope_id=scope_id, obj_in=obj_in
+        )
+        existing = (
+            db.execute(
+                select(ScopeMembership).where(
+                    ScopeMembership.scope_id == scope_id,
+                    ScopeMembership.user_id == user.id,
+                )
+            )
+            .scalars()
+            .first()
+        )
+        pending = existing is not None and existing.accepted_at is None
+        expired = pending and is_invitation_expired(
+            existing.expires_at if existing else None, datetime.now(UTC)
+        )
+        if (
+            existing
+            and existing.is_active
+            and not (expired or (effective_direct and pending))
+        ):
+            logger.warning(
+                "Invitation creation failed: user already a member",
+                user_id=str(user.id),
+                scope_id=str(scope_id),
+                existing_membership_id=str(existing.id),
+            )
+            raise ValueError(
+                "User already has a pending invitation to this scope"
+                if pending
+                else "User is already a member of this scope"
+            )
+
         now = datetime.now(UTC)
         expires_at = now + timedelta(days=INVITATION_VALIDITY_DAYS)
-
-        # A direct add takes over a pending, expired or removed row (unique scope+user)
-        membership = existing or ScopeMembership(
-            scope_id=scope_id, user_id=obj_in.user_id
-        )
+        membership = existing or ScopeMembership(scope_id=scope_id, user_id=user.id)
         membership.role = obj_in.role.value
         membership.invited_by = invited_by_id
         membership.invited_at = now
-        membership.accepted_at = (
-            now if direct else None
-        )  # invitations: user must accept
-        membership.expires_at = None if direct else expires_at
+        membership.accepted_at = now if effective_direct else None
+        membership.expires_at = None if effective_direct else expires_at
         membership.is_active = True
         membership.team_id = obj_in.team_id
         membership.notes = obj_in.notes
 
         db.add(membership)
-        if direct:
+        if effective_direct:
             db.flush()
             scope = db.get(Scope, scope_id)
             db.add(
@@ -170,13 +173,13 @@ class ScopeMembershipCRUD(
                     entity_id=membership.id,
                     scope_id=scope_id,
                     operation="DIRECT_ADD",
-                    changes={"user_id": str(obj_in.user_id), "role": obj_in.role.value},
+                    changes={"user_id": str(user.id), "role": obj_in.role.value},
                     user_id=invited_by_id,
                 )
             )
             db.add(
                 NotificationNew(
-                    user_id=obj_in.user_id,
+                    user_id=user.id,
                     type=NotificationType.SCOPE_MEMBERSHIP_ADDED,
                     title="Added to a scope",
                     message=f"You were added to {scope.display_name if scope else scope_id}"
@@ -186,18 +189,37 @@ class ScopeMembershipCRUD(
             )
         db.commit()
         db.refresh(membership)
-
+        db.refresh(user)
         logger.info(
             "Scope membership invitation created",
             membership_id=str(membership.id),
             scope_id=str(scope_id),
-            user_id=str(obj_in.user_id) if obj_in.user_id else None,
-            email=obj_in.email,
+            user_id=str(user.id),
+            email=user.email,
             role=obj_in.role.value,
             invited_by=str(invited_by_id),
+            direct=effective_direct,
+            user_created=user_created,
+        )
+        return membership, user, user_created, setup_token
+
+    def create_invitation(
+        self,
+        db: Session,
+        *,
+        scope_id: UUID,
+        invited_by_id: UUID,
+        obj_in: ScopeMembershipCreate,
+        direct: bool = False,
+    ) -> ScopeMembership:
+        """Create a new scope membership invitation (backward-compatible return)."""
+        membership, _, _, _ = self.create_invitation_with_provisioning(
+            db,
+            scope_id=scope_id,
+            invited_by_id=invited_by_id,
+            obj_in=obj_in,
             direct=direct,
         )
-
         return membership
 
     def accept_invitation(

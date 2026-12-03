@@ -130,7 +130,13 @@ def test_discovery_metadata_is_served_at_the_root(client: TestClient) -> None:
     server = client.get("/.well-known/oauth-authorization-server").json()
     assert server["code_challenge_methods_supported"] == ["S256"]
     assert server["registration_endpoint"].endswith("/register")
-    assert server["scopes_supported"] == ["read", "write"]
+    assert server["scopes_supported"] == [
+        "read",
+        "write",
+        "openid",
+        "profile",
+        "email",
+    ]
     for path in ("/mcp", "/mcp/full"):
         resource = client.get(f"/.well-known/oauth-protected-resource{path}").json()
         assert resource["resource"].endswith(path)

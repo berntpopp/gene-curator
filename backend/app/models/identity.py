@@ -179,6 +179,11 @@ class UserNew(Base):
         Boolean, default=False, server_default="false", nullable=False
     )
     last_login: Mapped[dt | None] = mapped_column(DateTime(timezone=True))
+    # 095: single-use password setup token for provisioned accounts (sha256 hex)
+    password_setup_token_hash: Mapped[str | None] = mapped_column(String(64))
+    password_setup_expires_at: Mapped[dt | None] = mapped_column(
+        DateTime(timezone=True)
+    )
 
     # Metadata
     created_at: Mapped[dt] = mapped_column(

@@ -64,11 +64,21 @@ def _token_user_id(db: Session, token: str, request: Request) -> str | None:
         if found is None:
             return None
         user_id, scopes = found
-        if "write" not in scopes and request.method not in _SAFE_METHODS:
+        if "read" not in scopes and "write" not in scopes:
+            if (
+                request.url.path != "/api/v1/oauth/userinfo"
+                or request.method not in _SAFE_METHODS
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This token only grants OIDC identity access",
+                )
+        elif "write" not in scopes and request.method not in _SAFE_METHODS:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="This token is read-only"
             )
         request.state.personal_access_token = True
+        request.state.token_scopes = list(scopes)
         return user_id
     payload = verify_token(token)
     if payload is None or payload.get("type") == "refresh":

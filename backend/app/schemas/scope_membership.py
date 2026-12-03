@@ -59,18 +59,14 @@ class ScopeMembershipCreate(ScopeMembershipBase):
     At least one of user_id or email must be provided.
     """
 
-    user_id: UUID | None = Field(
-        None,
-        description="UUID of existing user to invite (direct invitation)",
-    )
-    email: EmailStr | None = Field(
-        None,
-        description="Email address for external invitation (future feature)",
-    )
-    team_id: UUID | None = Field(
-        None,
-        description="Optional team ID for group-based memberships (future feature)",
-    )
+    user_id: UUID | None = Field(None, description="Existing user UUID")
+    email: EmailStr | None = Field(None, description="Email to match or provision")
+    name: str | None = Field(None, min_length=1, max_length=255)
+    orcid_id: str | None = Field(None, max_length=50)
+    institution: str | None = Field(None, max_length=255)
+    provision_user: bool | None = None
+    auto_accept: bool | None = None
+    team_id: UUID | None = Field(None, description="Optional team ID")
 
     @field_validator("email")
     @classmethod
@@ -190,6 +186,14 @@ class ScopeMembershipResponse(ScopeMembershipBase):
     # Computed fields
     is_pending: bool = Field(
         ..., description="Whether invitation is pending acceptance"
+    )
+    user_created: bool = Field(
+        False,
+        description="True when a new user account was provisioned as part of this call",
+    )
+    setup_url: str | None = Field(
+        None,
+        description="One-time password setup URL returned only when user_created=True",
     )
 
     model_config = {

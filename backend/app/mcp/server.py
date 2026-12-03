@@ -45,12 +45,20 @@ EXCLUDED_OPERATIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/auth/refresh"): "session refresh; tokens are not refreshed",
     ("POST", "/api/v1/auth/logout"): "session logout; revoke the token instead",
     ("POST", "/api/v1/auth/register"): "anonymous account creation",
+    (
+        "POST",
+        "/api/v1/auth/setup-password",
+    ): "anonymous password setup token redemption",
     ("GET", "/api/v1/auth/"): "REST login URLs; the instructions cover MCP",
     ("GET", "/api/v1/oauth/authorizations/{request_id}"): "OAuth consent, session only",
     (
         "POST",
         "/api/v1/oauth/authorizations/{request_id}",
     ): "OAuth consent, session only",
+    (
+        "GET",
+        "/api/v1/oauth/userinfo",
+    ): "OIDC userinfo for external Relying Parties",
     **dict.fromkeys(PAT_BLOCKED_OPERATIONS, "blocked for personal access tokens"),
     ("PATCH", "/api/v1/llm-findings/{finding_id}"): (
         "accepting or dismissing an AI finding is a human reviewer decision"

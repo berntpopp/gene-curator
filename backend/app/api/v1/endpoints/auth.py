@@ -26,6 +26,7 @@ from app.crud.user import user_crud
 from app.models import User
 from app.schemas.auth import (
     PasswordChange,
+    PasswordSetupRequest,
     Token,
     TokenRefresh,
     UserCreate,
@@ -220,6 +221,23 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)) ->
         ),
     )
     return user
+
+
+@router.post("/setup-password")
+async def setup_password(
+    payload: PasswordSetupRequest, db: Session = Depends(get_db)
+) -> dict[str, str]:
+    """Redeem a single-use password-setup token for a provisioned account."""
+    user = user_crud.redeem_password_setup_token(
+        db, token=payload.token, new_password=payload.new_password
+    )
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password setup token",
+        )
+    logger.info("Provisioned user completed password setup", user_id=str(user.id))
+    return {"message": "Password set successfully"}
 
 
 @router.post("/logout")

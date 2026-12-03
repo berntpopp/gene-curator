@@ -131,6 +131,38 @@ async def root() -> dict[str, str | None]:
     }
 
 
+@app.get("/.well-known/openid-configuration", include_in_schema=False)
+async def openid_configuration() -> dict[str, str | list[str]]:
+    """OpenID Connect Discovery metadata backed by the OAuth 2.1 + PKCE server."""
+    base = settings.GENE_CURATOR_PUBLIC_URL.rstrip("/")
+    return {
+        "issuer": base,
+        "authorization_endpoint": f"{base}/authorize",
+        "token_endpoint": f"{base}/token",
+        "userinfo_endpoint": f"{base}/api/v1/oauth/userinfo",
+        "registration_endpoint": f"{base}/register",
+        "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "subject_types_supported": ["public"],
+        "scopes_supported": ["read", "write", "openid", "profile", "email"],
+        "token_endpoint_auth_methods_supported": [
+            "client_secret_post",
+            "client_secret_basic",
+            "none",
+        ],
+        "code_challenge_methods_supported": ["S256"],
+        "claims_supported": [
+            "sub",
+            "name",
+            "email",
+            "orcid_id",
+            "institution",
+            "role",
+            "scopes",
+        ],
+    }
+
+
 # Health check endpoint
 @app.get("/health")
 async def health_check() -> dict[str, str | float]:

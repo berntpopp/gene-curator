@@ -51,7 +51,9 @@ from app.models.oauth import OAuthClient, OAuthGrant
 logger = get_logger(__name__)
 
 
-SCOPES = ["read", "write"]
+MCP_SCOPES = ["read", "write"]
+OIDC_SCOPES = ["openid", "profile", "email"]
+SCOPES = [*MCP_SCOPES, *OIDC_SCOPES]
 CONSENT_TTL = timedelta(minutes=10)
 CODE_TTL = timedelta(minutes=5)
 ACCESS_TOKEN_TTL = timedelta(hours=1)
@@ -188,7 +190,7 @@ class McpOAuthProvider(OAuthProvider):
         super().__init__(
             base_url=settings.GENE_CURATOR_PUBLIC_URL,
             client_registration_options=ClientRegistrationOptions(
-                enabled=True, valid_scopes=SCOPES, default_scopes=SCOPES
+                enabled=True, valid_scopes=SCOPES, default_scopes=MCP_SCOPES
             ),
         )
         self._app = app
@@ -213,6 +215,9 @@ class McpOAuthProvider(OAuthProvider):
         if found is None:
             return None
         user_id, scopes, name, role = found
+        # OIDC-only identity tokens (openid/profile/email) never access MCP tools
+        if "read" not in scopes and "write" not in scopes:
+            return None
         # role only shapes tools/list (server.CallerToolFilter); the API re-checks it
         return AccessToken(
             token=token,
@@ -301,7 +306,7 @@ class McpOAuthProvider(OAuthProvider):
         # (DELETE FROM oauth_grants WHERE user_id IS NULL AND expires_at < NOW()) if
         # anonymous /authorize calls ever pile up
         request_id = uuid4()
-        scopes = params.scopes or (client.scope or " ".join(SCOPES)).split()
+        scopes = params.scopes or (client.scope or " ".join(MCP_SCOPES)).split()
         with _session(self._app) as db:
             db.add(
                 OAuthGrant(
