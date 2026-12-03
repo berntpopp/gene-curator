@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -878,7 +878,7 @@ wheels = [
 
 [[package]]
 name = "gene-curator-backend"
-version = "0.14.7"
+version = "0.15.0"
 source = { editable = "." }
 dependencies = [
     { name = "asyncpg" },
