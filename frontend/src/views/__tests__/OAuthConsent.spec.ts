@@ -61,4 +61,17 @@ describe('OAuthConsent', () => {
     expect(missing.find('[data-test="consent-error"]').exists()).toBe(true)
     expect(missing.find('[data-test="consent-allow"]').exists()).toBe(false)
   })
+
+  it('shows identity-only sign-in wording for OIDC scopes', async () => {
+    api.get.mockResolvedValueOnce({
+      data: {
+        client_name: 'Kidney-Genetics DB',
+        redirect_uri: 'https://kidney-genetics.org/api/auth/oauth/gene-curator/callback',
+        scopes: ['openid', 'profile', 'email']
+      }
+    })
+    const w = await mountView()
+    expect(w.text()).toContain('Sign in with Gene Curator')
+    expect(w.text()).toContain('verify your Gene Curator identity')
+  })
 })

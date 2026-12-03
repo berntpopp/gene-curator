@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useScopesStore } from '@/stores/scopes'
 import { logService } from '@/services/logService'
 import { TERMINOLOGY } from '@/config/terminology'
+import SetupPassword from '@/views/SetupPassword.vue'
 import { safeRedirect } from '@/utils/safeRedirect'
 
 declare module 'vue-router' {
@@ -86,6 +87,15 @@ const routes: RouteRecordRaw[] = [
     component: Register,
     meta: {
       title: 'Register',
+      requiresGuest: true
+    }
+  },
+  {
+    path: '/setup-password',
+    name: 'SetupPassword',
+    component: SetupPassword,
+    meta: {
+      title: 'Set password',
       requiresGuest: true
     }
   },
