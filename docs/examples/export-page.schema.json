@@ -479,6 +479,18 @@
           "title": "Hgnc Id",
           "type": "string"
         },
+        "lumping_splitting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExportLumpingSplitting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Precuration lumping/splitting decision and rationale; null when evidence is hidden or precuration carries none"
+        },
         "methodology": {
           "$ref": "#/$defs/ExportMethodology"
         },
@@ -541,6 +553,19 @@
           },
           "title": "Pmids",
           "type": "array"
+        },
+        "precuration_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Link back to the linked precuration in Gene Curator",
+          "title": "Precuration Url"
         },
         "relationship_type": {
           "default": "mendelian",
@@ -666,6 +691,59 @@
         "updated_at"
       ],
       "title": "ExportCuration",
+      "type": "object"
+    },
+    "ExportLumpingSplitting": {
+      "properties": {
+        "applicable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether ClinGen lumping/splitting was applied in precuration",
+          "title": "Applicable"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lumping/splitting decision (e.g. 'lump' or 'split')",
+          "title": "Decision"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Curator rationale for the lumping or splitting decision",
+          "title": "Rationale"
+        },
+        "replaced_mondo_ids": {
+          "description": "Alternative or merged MONDO terms considered or replaced",
+          "items": {
+            "type": "string"
+          },
+          "title": "Replaced Mondo Ids",
+          "type": "array"
+        }
+      },
+      "title": "ExportLumpingSplitting",
       "type": "object"
     },
     "ExportMethodology": {

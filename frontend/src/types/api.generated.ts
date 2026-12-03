@@ -6323,6 +6323,11 @@ export interface components {
              */
             url: string;
             /**
+             * Precuration Url
+             * @description Link back to the linked precuration in Gene Curator
+             */
+            precuration_url?: string | null;
+            /**
              * Status
              * @description Curation status: active or archived
              */
@@ -6481,6 +6486,31 @@ export interface components {
              * @description VA-Spec EvidenceLine per evidence row with sources (reportedIn), directionOfEvidenceProvided or contributions
              */
             evidence_lines?: components["schemas"]["EvidenceLine"][] | null;
+            /** @description Precuration lumping/splitting decision and rationale; null when evidence is hidden or precuration carries none */
+            lumping_splitting?: components["schemas"]["ExportLumpingSplitting"] | null;
+        };
+        /** ExportLumpingSplitting */
+        ExportLumpingSplitting: {
+            /**
+             * Applicable
+             * @description Whether ClinGen lumping/splitting was applied in precuration
+             */
+            applicable?: boolean | null;
+            /**
+             * Decision
+             * @description Lumping/splitting decision (e.g. 'lump' or 'split')
+             */
+            decision?: string | null;
+            /**
+             * Rationale
+             * @description Curator rationale for the lumping or splitting decision
+             */
+            rationale?: string | null;
+            /**
+             * Replaced Mondo Ids
+             * @description Alternative or merged MONDO terms considered or replaced
+             */
+            replaced_mondo_ids?: string[];
         };
         /** ExportMethodology */
         ExportMethodology: {

@@ -5,14 +5,15 @@
       "curation_id": "00000000-0000-0000-0000-000000000029",
       "entity_key": "MONDO:0009461|HP:0000007",
       "url": "https://curator.example/scopes/00000000-0000-0000-0000-000000000001/curations/00000000-0000-0000-0000-000000000029",
+      "precuration_url": "https://curator.example/scopes/00000000-0000-0000-0000-000000000001/precurations/00000000-0000-0000-0000-000000000028",
       "status": "active",
       "scope_name": "kidney-genetics",
       "hgnc_id": "HGNC:2037",
       "approved_symbol": "CLDN16",
-      "disease_name": null,
-      "mondo_id": null,
+      "disease_name": "familial hypomagnesemia with hypercalciuria and nephrocalcinosis",
+      "mondo_id": "MONDO:0009461",
       "mode_of_inheritance": "HP:0000007",
-      "mode_of_inheritance_entered": null,
+      "mode_of_inheritance_entered": "HP:0000007",
       "moi_hpo_id": "HP:0000007",
       "relationship_type": "mendelian",
       "risk_allele": null,
@@ -433,12 +434,19 @@
             }
           ]
         }
-      ]
+      ],
+      "lumping_splitting": {
+        "applicable": false,
+        "decision": null,
+        "rationale": null,
+        "replaced_mondo_ids": []
+      }
     },
     {
       "curation_id": "00000000-0000-0000-0000-00000000002a",
       "entity_key": "MONDO:0011308|HP:0000007|SUSCEPTIBILITY|RS73885319G",
       "url": "https://curator.example/scopes/00000000-0000-0000-0000-000000000001/curations/00000000-0000-0000-0000-00000000002a",
+      "precuration_url": null,
       "status": "active",
       "scope_name": "kidney-genetics",
       "hgnc_id": "HGNC:618",
@@ -549,12 +557,14 @@
         }
       ],
       "synopsis": null,
-      "evidence_lines": []
+      "evidence_lines": [],
+      "lumping_splitting": null
     },
     {
       "curation_id": "00000000-0000-0000-0000-00000000002b",
       "entity_key": "MONDO:0013727|HP:0000006",
       "url": "https://curator.example/scopes/00000000-0000-0000-0000-000000000001/curations/00000000-0000-0000-0000-00000000002b",
+      "precuration_url": null,
       "status": "archived",
       "scope_name": "kidney-genetics",
       "hgnc_id": "HGNC:13387",
@@ -817,7 +827,8 @@
         }
       ],
       "synopsis": null,
-      "evidence_lines": []
+      "evidence_lines": [],
+      "lumping_splitting": null
     }
   ],
   "next_cursor": null

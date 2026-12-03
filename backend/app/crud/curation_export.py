@@ -30,6 +30,7 @@ from app.schemas.curation import entity_allele, relationship_of_key, relationshi
 from app.schemas.curation_export import (
     CurationExportPage,
     ExportCuration,
+    ExportLumpingSplitting,
     ExportMethodology,
 )
 from app.services.clingen_adoption import (
@@ -159,6 +160,74 @@ def _human(approved_at: datetime | None) -> Literal["human"] | None:
     return "human" if approved_at else None
 
 
+def _norm_mondo(raw: object) -> str | None:
+    if isinstance(raw, dict):
+        raw = raw.get("id") or raw.get("mondo_id") or raw.get("value")
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip().upper().replace("_", ":")
+    return cleaned or None
+
+
+def _lumping_splitting(pre: dict[str, Any] | None) -> ExportLumpingSplitting | None:
+    """Extract precuration lumping & splitting across flat, nested, and legacy shapes."""
+    if not isinstance(pre, dict):
+        return None
+    nested = pre.get("lumping_splitting")
+    if not isinstance(nested, dict):
+        entity = pre.get("entity_definition")
+        nested = entity.get("lumping_splitting") if isinstance(entity, dict) else None
+    nested = nested if isinstance(nested, dict) else {}
+    entity_dict = pre.get("entity_definition")
+    entity_dict = entity_dict if isinstance(entity_dict, dict) else {}
+
+    raw_applicable = pre.get("lumping_splitting_applicable")
+    if raw_applicable is None:
+        raw_applicable = nested.get("applicable")
+    applicable = raw_applicable if isinstance(raw_applicable, bool) else None
+
+    raw_decision = pre.get("lumping_splitting_decision") or nested.get("decision")
+    decision = (
+        raw_decision.strip().lower()
+        if isinstance(raw_decision, str) and raw_decision.strip()
+        else None
+    )
+
+    raw_rationale = (
+        pre.get("lumping_splitting_rationale")
+        or nested.get("rationale")
+        or entity_dict.get("lumping_splitting_rationale")
+    )
+    rationale = (
+        raw_rationale.strip()
+        if isinstance(raw_rationale, str) and raw_rationale.strip()
+        else None
+    )
+
+    raw_replaced = (
+        pre.get("replaced_mondo_id")
+        or pre.get("replaced_mondo_ids")
+        or nested.get("replaced_mondo_id")
+        or nested.get("replaced_mondo_ids")
+    )
+    items = [raw_replaced] if isinstance(raw_replaced, str | dict) else raw_replaced
+    replaced: list[str] = []
+    if isinstance(items, list):
+        for entry in items:
+            curie = _norm_mondo(entry)
+            if curie and curie not in replaced:
+                replaced.append(curie)
+
+    if applicable is None and decision is None and rationale is None and not replaced:
+        return None
+    return ExportLumpingSplitting(
+        applicable=applicable,
+        decision=decision,
+        rationale=rationale,
+        replaced_mondo_ids=replaced,
+    )
+
+
 def _item(
     members: set[UUID],
     uis: dict[UUID | None, dict[str, Any] | None],
@@ -210,6 +279,11 @@ def _item(
         curation_id=c.id,
         entity_key=ac.entity_key,
         url=f"{settings.GENE_CURATOR_FRONTEND_URL}/scopes/{scope.id}/curations/{c.id}",
+        precuration_url=(
+            f"{settings.GENE_CURATOR_FRONTEND_URL}/scopes/{scope.id}/precurations/{c.precuration_id}"
+            if c.precuration_id
+            else None
+        ),
         status=c.status.value,
         scope_name=scope.name,
         hgnc_id=gene.hgnc_id,
@@ -250,5 +324,6 @@ def _item(
         clingen_reference=clingen_statement(c.clingen_reference),
         contributions=made,
         evidence_lines=lines,
+        lumping_splitting=_lumping_splitting(pre) if detail else None,
         synopsis=synopsis_of(c.evidence_data, uis.get(schema_id)) if detail else None,
     )

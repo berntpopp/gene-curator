@@ -19,6 +19,25 @@ class ExportMethodology(BaseModel):
     version_id: UUID | None = Field(None, description="Pinned methodology version id")
 
 
+class ExportLumpingSplitting(BaseModel):
+    applicable: bool | None = Field(
+        None,
+        description="Whether ClinGen lumping/splitting was applied in precuration",
+    )
+    decision: str | None = Field(
+        None,
+        description="Lumping/splitting decision (e.g. 'lump' or 'split')",
+    )
+    rationale: str | None = Field(
+        None,
+        description="Curator rationale for the lumping or splitting decision",
+    )
+    replaced_mondo_ids: list[str] = Field(
+        default_factory=list,
+        description="Alternative or merged MONDO terms considered or replaced",
+    )
+
+
 class ExportCuration(BaseModel):
     curation_id: UUID
     entity_key: str = Field(
@@ -27,6 +46,9 @@ class ExportCuration(BaseModel):
         "a named allele is set; '' when the curation has no MONDO id",
     )
     url: str = Field(..., description="Link back to the curation in Gene Curator")
+    precuration_url: str | None = Field(
+        None, description="Link back to the linked precuration in Gene Curator"
+    )
     status: str = Field(..., description="Curation status: active or archived")
     scope_name: str
     hgnc_id: str
@@ -122,6 +144,11 @@ class ExportCuration(BaseModel):
         None,
         description="VA-Spec EvidenceLine per evidence row with sources (reportedIn), "
         "directionOfEvidenceProvided or contributions",
+    )
+    lumping_splitting: ExportLumpingSplitting | None = Field(
+        None,
+        description="Precuration lumping/splitting decision and rationale; null when "
+        "evidence is hidden or precuration carries none",
     )
 
     @field_validator("mondo_id")

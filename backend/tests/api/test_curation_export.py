@@ -13,6 +13,7 @@ from app.models.models import (
     CurationSchema,
     CurationStatus,
     Gene,
+    PrecurationNew,
     Scope,
     UserNew,
     WorkflowPair,
@@ -344,3 +345,131 @@ def test_a_page_above_the_cap_is_served_at_the_cap(
     assert r.status_code == 200, r.text
     assert len(_ids(r)) == 1 and r.json()["next_cursor"]
     assert client.get(URL, params={"limit": 0}).status_code == 422
+
+
+def test_lumping_splitting_exported_from_precuration_and_gated_by_evidence_visibility(
+    client: TestClient,
+    db_session: Session,
+    pair: WorkflowPair,
+    test_gene: Gene,
+    test_public_scope: Scope,
+    test_scope: Scope,
+    viewer_token: str,
+) -> None:
+    """Precuration lumping/splitting is exported to members (or public-evidence scopes) only."""
+    pre_pub = PrecurationNew(
+        id=uuid4(),
+        scope_id=test_public_scope.id,
+        gene_id=test_gene.id,
+        precuration_schema_id=pair.curation_schema_id,
+        workflow_stage="active",
+        status=CurationStatus.ACTIVE,
+        evidence_data={
+            "mondo_id": "MONDO:0000001",
+            "mode_of_inheritance": "AR",
+            "lumping_splitting_applicable": True,
+            "lumping_splitting_decision": "LUMP",
+            "lumping_splitting_rationale": "Single phenotypic continuum.",
+            "replaced_mondo_id": ["mondo_0009562", {"id": "MONDO:0011518"}],
+        },
+    )
+    pre_priv = PrecurationNew(
+        id=uuid4(),
+        scope_id=test_scope.id,
+        gene_id=test_gene.id,
+        precuration_schema_id=pair.curation_schema_id,
+        workflow_stage="active",
+        status=CurationStatus.ACTIVE,
+        evidence_data={
+            "mondo_id": "MONDO:0000002",
+            "mode_of_inheritance": "AD",
+            "lumping_splitting_applicable": False,
+        },
+    )
+    pre_nested = PrecurationNew(
+        id=uuid4(),
+        scope_id=test_scope.id,
+        gene_id=test_gene.id,
+        precuration_schema_id=pair.curation_schema_id,
+        workflow_stage="active",
+        status=CurationStatus.ACTIVE,
+        evidence_data={
+            "entity_definition": {
+                "mondo_id": "MONDO:0000003",
+                "mode_of_inheritance": "AD",
+                "lumping_splitting": {
+                    "applicable": True,
+                    "decision": "split",
+                    "rationale": "Distinct molecular mechanism and inheritance.",
+                    "replaced_mondo_ids": ["MONDO:0000099"],
+                },
+            }
+        },
+    )
+    db_session.add_all([pre_pub, pre_priv, pre_nested])
+    db_session.flush()
+
+    _point(
+        db_session,
+        pair,
+        test_gene,
+        test_public_scope,
+        T0,
+        entity_key="MONDO:0000001|AR",
+        precuration_id=pre_pub.id,
+    )
+    _point(
+        db_session,
+        pair,
+        test_gene,
+        test_scope,
+        T0 + timedelta(minutes=1),
+        entity_key="MONDO:0000002|AD",
+        precuration_id=pre_priv.id,
+    )
+    _point(
+        db_session,
+        pair,
+        test_gene,
+        test_scope,
+        T0 + timedelta(minutes=2),
+        entity_key="MONDO:0000003|AD",
+        precuration_id=pre_nested.id,
+    )
+
+    # Anonymous caller on public scope without export_evidence_public: hidden
+    [pub_anon] = client.get(URL, params={"scope_name": "public-scope"}).json()["items"]
+    assert pub_anon["precuration_url"].endswith(
+        f"/scopes/{test_public_scope.id}/precurations/{pre_pub.id}"
+    )
+    assert pub_anon["lumping_splitting"] is None
+
+    # Public scope with export_evidence_public=True: visible
+    test_public_scope.export_evidence_public = True
+    db_session.commit()
+    [pub_open] = client.get(URL, params={"scope_name": "public-scope"}).json()["items"]
+    assert pub_open["lumping_splitting"] == {
+        "applicable": True,
+        "decision": "lump",
+        "rationale": "Single phenotypic continuum.",
+        "replaced_mondo_ids": ["MONDO:0009562", "MONDO:0011518"],
+    }
+
+    # Member caller on private scope: sees both applicable=False and nested split
+    priv_items = client.get(
+        URL,
+        params={"scope_name": "test-scope"},
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    ).json()["items"]
+    assert priv_items[0]["lumping_splitting"] == {
+        "applicable": False,
+        "decision": None,
+        "rationale": None,
+        "replaced_mondo_ids": [],
+    }
+    assert priv_items[1]["lumping_splitting"] == {
+        "applicable": True,
+        "decision": "split",
+        "rationale": "Distinct molecular mechanism and inheritance.",
+        "replaced_mondo_ids": ["MONDO:0000099"],
+    }

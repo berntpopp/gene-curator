@@ -22,6 +22,7 @@ from app.models import (
     CurationSchema,
     CurationStatus,
     Gene,
+    PrecurationNew,
     Scope,
     ScopeMembership,
     UserNew,
@@ -215,6 +216,25 @@ def _page(db: Session) -> dict[str, Any]:
     }
     db.add_all(genes.values())
     db.flush()
+    cldn16_pre = PrecurationNew(
+        id=_id(40),
+        scope_id=scope.id,
+        gene_id=genes["CLDN16"].id,
+        precuration_schema_id=schema.id,
+        workflow_stage="active",
+        status=CurationStatus.ACTIVE,
+        evidence_data={
+            "mondo_id": "MONDO:0009461",
+            "disease_name": "familial hypomagnesemia with hypercalciuria and nephrocalcinosis",
+            "mode_of_inheritance": "HP:0000007",
+            "lumping_splitting_applicable": False,
+        },
+        created_by=alice.id,
+        created_at=T[0],
+        updated_at=T[0],
+    )
+    db.add(cldn16_pre)
+    db.flush()
     rows = [
         # (n, gene, entity, evidence, scores, verdict, status, archive_reason)
         (41, "CLDN16", "MONDO:0009461|HP:0000007", _cldn16(), 16, "definitive",
@@ -229,6 +249,7 @@ def _page(db: Session) -> dict[str, Any]:
             id=_id(n),
             scope_id=scope.id,
             gene_id=genes[sym].id,
+            precuration_id=cldn16_pre.id if sym == "CLDN16" else None,
             workflow_pair_id=pair.id,
             entity_key=key,
             workflow_stage="active",
@@ -332,6 +353,15 @@ def test_kgdb_reads_these_export_fields(
     assert cldn16["computed_verdict"] == "definitive"
     assert cldn16["evidence"]["diagnostics"]
     assert cldn16["evidence"]["diagnostics_notes"]["detectability_note"]
+    assert cldn16["lumping_splitting"] == {
+        "applicable": False,
+        "decision": None,
+        "rationale": None,
+        "replaced_mondo_ids": [],
+    }
+    assert cldn16["precuration_url"].endswith(
+        f"/scopes/{_id(1)}/precurations/{_id(40)}"
+    )
 
 
 def test_snapshot_names_the_va_spec_fields() -> None:

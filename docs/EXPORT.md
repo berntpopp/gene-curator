@@ -54,7 +54,7 @@ harmless).
 
 ## Row fields
 
-`curation_id`, `entity_key`, `url`, `status` (`active` or `archived`), `scope_name`,
+`curation_id`, `entity_key`, `url`, `precuration_url`, `status` (`active` or `archived`), `scope_name`,
 `hgnc_id`, `approved_symbol`, `disease_name`, `mondo_id`, `mode_of_inheritance` (HPO CURIE of the canonical MOI, as entered only when none maps), `mode_of_inheritance_entered`,
 `moi_hpo_id` (HPO CURIE of the canonical MOI), `relationship_type`, `risk_allele`,
 `computed_verdict`, `final_classification`, `curator_classification_rationale`,
@@ -62,7 +62,13 @@ harmless).
 (every PMID under a `pmid` key in the evidence, deduplicated, numerically sorted),
 `curator_name`, `reviewer_name` (who approved), `approved_at`, `activated_at`, `archived_at`,
 `archive_reason`, `updated_at`, `evidence`, `scores`, `summary` (see Who sees what), `adoption`, `clingen_reference`, `approval_kind`, `approval_model`,
-`synopsis`, `contributions`, `evidence_lines` (see Provenance).
+`synopsis`, `lumping_splitting`, `contributions`, `evidence_lines` (see Provenance).
+
+- **Lumping & splitting:** `lumping_splitting` surfaces the linked precuration's ClinGen
+  lumping/splitting assessment (`applicable`, `decision`, `rationale`, `replaced_mondo_ids`)
+  so downstream review portals can review entity boundaries without scraping precuration
+  records. Gated on `evidence` visibility (`null` when `evidence` is hidden or no precuration
+  assessment was recorded). `precuration_url` links back to the linked precuration when present.
 
 - **Synopsis:** `synopsis` is the entity's synopsis (like SysNDD's clinical synopsis): the
   text of the field the methodology names in `ui_configuration.synopsis_field` (the KGDB and
