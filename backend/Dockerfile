@@ -7,8 +7,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     PATH="/app/.venv/bin:$PATH"
-# ponytail: the newest base digest still ships zlib1g with fixable HIGH CVEs; drop once it does not
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
+# Base digests lag Debian security fixes (zlib1g, openssl, zstd); CI busts this layer's cache daily
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin app
 WORKDIR /app

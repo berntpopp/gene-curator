@@ -538,13 +538,11 @@ class ClinGenEngine(ScoringEngine):
                         f"Segregation evidence {idx + 1}: Missing inheritance_pattern"
                     )
 
-            # Validate case-control evidence
-            elif category == "case_control":
-                # Case-control requires at least a computed score
-                if "computed_score" not in item:
-                    errors.append(
-                        f"Case-control evidence {idx + 1}: Missing computed_score"
-                    )
+            # Validate case-control evidence: requires at least a computed score
+            elif category == "case_control" and "computed_score" not in item:
+                errors.append(
+                    f"Case-control evidence {idx + 1}: Missing computed_score"
+                )
 
         # Validate experimental evidence - handle both formats
         if isinstance(experimental_evidence, list):
