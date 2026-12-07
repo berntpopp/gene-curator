@@ -22,7 +22,9 @@ COPY --from=build-stage /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/nginx.conf
 # Run as the image's unprivileged nginx user: it only needs its cache dir and pid file.
 # Docker allows non-root binds below 1024 (net.ipv4.ip_unprivileged_port_start=0), so port 80 stays.
-RUN chown -R nginx:nginx /var/cache/nginx \
+# Base digests lag Alpine security fixes (busybox, openssl); CI busts this layer's cache daily
+RUN apk upgrade --no-cache \
+    && chown -R nginx:nginx /var/cache/nginx \
     && touch /run/nginx.pid && chown nginx:nginx /run/nginx.pid
 USER nginx
 EXPOSE 80
