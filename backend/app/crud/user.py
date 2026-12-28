@@ -19,7 +19,12 @@ from app.core.security import (
     verify_password,
 )
 from app.crud.base import CRUDBase
-from app.models import ScopeMembership, UserNew as User, UserRoleNew as UserRole
+from app.models import (
+    AuditLogNew,
+    ScopeMembership,
+    UserNew as User,
+    UserRoleNew as UserRole,
+)
 from app.schemas.auth import UserCreate, UserUpdate
 
 # A unique tie-break (id) keeps offset paging stable
@@ -74,6 +79,26 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         db.add(db_obj)
         db.flush()
         return db_obj, raw_token
+
+    def issue_password_setup_token(
+        self, db: Session, *, user: User, issued_by_id: UUID, validity_days: int = 7
+    ) -> tuple[str, datetime]:
+        """Replace any earlier setup token of an existing account; returns token and expiry."""
+        raw_token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(UTC) + timedelta(days=validity_days)
+        user.password_setup_token_hash = hash_personal_access_token(raw_token)
+        user.password_setup_expires_at = expires_at
+        db.add(
+            AuditLogNew(
+                entity_type="users",
+                entity_id=user.id,
+                operation="ISSUE_PASSWORD_SETUP_LINK",
+                changes={"expires_at": expires_at.isoformat()},
+                user_id=issued_by_id,
+            )
+        )
+        db.commit()
+        return raw_token, expires_at
 
     def redeem_password_setup_token(
         self, db: Session, *, token: str, new_password: str

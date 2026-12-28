@@ -95,6 +95,12 @@ describe('Login', () => {
     setActivePinia(pinia)
   })
 
+  it('tells people without a working password or link whom to ask', () => {
+    const wrapper = mount(Login, mountOpts(createPinia()))
+    expect(wrapper.text()).toContain('Forgot your password, or has your setup link expired?')
+    expect(wrapper.text()).toContain('Ask an administrator for a new link')
+  })
+
   it('logs in with the entered credentials and redirects to Home', async () => {
     const auth = useAuthStore()
     const login = vi.spyOn(auth, 'login').mockResolvedValue(undefined as never)
@@ -219,7 +225,8 @@ describe('Login', () => {
     expect(targets).toContainEqual({ name: 'GeneCatalogue' })
     expect(wrapper.text()).toContain('Ask your scope admin for an invitation')
     expect(wrapper.text()).toContain('Research use only')
-    expect(wrapper.text()).not.toMatch(/forgot/i) // #374: no password-reset route, so no dead link
+    // #374: no self-service reset route, so the forgotten-password hint must not be a link
+    expect(wrapper.findAll('a').filter(a => /forgot|password/i.test(a.text()))).toEqual([])
   })
 
   it('quick login fills the admin development credentials and submits', async () => {

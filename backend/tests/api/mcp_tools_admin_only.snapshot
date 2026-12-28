@@ -18,6 +18,7 @@ get_recent_errors
 get_user_statistics
 get_users
 import_methodology
+issue_password_setup_link
 list_llm_models
 list_llm_providers
 list_llm_runs

@@ -22,7 +22,6 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.capabilities import MANAGE_MEMBERS, VIEW, audit
-from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import (
     get_current_active_user,
@@ -32,6 +31,7 @@ from app.core.deps import (
 from app.core.enums import ScopeRole
 from app.core.logging import get_logger
 from app.core.search_text import MAX_SEARCH, NO_NUL, escape_like
+from app.core.security import password_setup_url
 from app.crud.scope_membership import scope_membership_crud
 from app.models import Scope, ScopeMembership, User, UserNew
 from app.schemas.auth import UserResponse
@@ -75,11 +75,7 @@ def _new_member_response(
     user_created: bool = False,
     setup_token: str | None = None,
 ) -> ScopeMembershipResponse:
-    setup_url = (
-        f"{settings.GENE_CURATOR_FRONTEND_URL.rstrip('/')}/setup-password?token={setup_token}"
-        if setup_token
-        else None
-    )
+    setup_url = password_setup_url(setup_token) if setup_token else None
     return ScopeMembershipResponse(
         id=membership.id,
         scope_id=membership.scope_id,

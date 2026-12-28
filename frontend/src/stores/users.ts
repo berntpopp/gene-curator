@@ -209,6 +209,20 @@ export const useUsersStore = defineStore('users', () => {
     }
   }
 
+  async function issueSetupLink(userId: string) {
+    loading.value = true
+    error.value = null
+
+    try {
+      return await usersApi.issueSetupLink(userId)
+    } catch (err) {
+      error.value = errorMessage(err, 'Failed to create setup link')
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   async function activateUser(userId: string) {
     loading.value = true
     error.value = null
@@ -364,6 +378,7 @@ export const useUsersStore = defineStore('users', () => {
     createUser,
     updateUser,
     updateUserPassword,
+    issueSetupLink,
     activateUser,
     deactivateUser,
     deleteUser,

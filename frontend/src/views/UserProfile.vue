@@ -197,7 +197,7 @@
       passwordForm.value.reset()
 
       confirmPassword.value = ''
-      showSuccess('Password changed successfully')
+      showSuccess('Password changed. Sign in again with your new password.')
     } catch (error) {
       const err = error as { response?: { data?: { detail?: string } } }
       const message = err.response?.data?.detail || 'Failed to change password'
