@@ -133,6 +133,7 @@ body:
         - v0.14.6 (KGDB no primary kidney association)
         - v0.14.7 (backend workers from WEB_CONCURRENCY, default 2)
         - v0.15.0 (OIDC userinfo, scope provisioning, comment threading, lumping/splitting export)
+        - v0.16.0 (password setup links for existing accounts)
         - Future (Post v1.0)
         - Not sure
 
