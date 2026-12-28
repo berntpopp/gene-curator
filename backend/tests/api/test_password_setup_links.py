@@ -83,6 +83,21 @@ def test_new_link_sets_the_password_once_and_replaces_the_earlier_link(
     assert _redeem(client, second, "Another!2026") == 400
 
 
+def test_password_change_cancels_an_unused_link(
+    client: TestClient, db_session: Session, admin_token: str
+) -> None:
+    user = _member(db_session)
+    token = _link_token(client, admin_token, user)
+    reset = client.put(
+        f"/api/v1/users/{user.id}/password",
+        json={"new_password": NEW},
+        headers=_bearer(admin_token),
+    )
+    assert reset.status_code == 200
+    assert _redeem(client, token, "Another!2026") == 400
+    assert _login(client, user, NEW).status_code == 200
+
+
 def test_link_lasts_seven_days(
     client: TestClient, db_session: Session, admin_token: str
 ) -> None:

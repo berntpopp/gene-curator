@@ -176,6 +176,9 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
             return False
 
         db_obj.hashed_password = get_password_hash(new_password)
+        # A setup link issued earlier must not outlive the new password
+        db_obj.password_setup_token_hash = None
+        db_obj.password_setup_expires_at = None
         db.commit()
         return True
 
