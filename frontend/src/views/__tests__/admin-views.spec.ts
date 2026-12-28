@@ -317,6 +317,42 @@ describe('UserManagement', () => {
     wrapper.unmount()
   })
 
+  it('offers a setup link only for active people', async () => {
+    const wrapper = mount(UserManagement, opts())
+    await flushPromises()
+    const store = users as unknown as { paginatedUsers: unknown[] }
+    const before = store.paginatedUsers
+    store.paginatedUsers = [
+      alice,
+      { ...alice, id: 'u2', is_active: false },
+      { ...alice, id: 'u3', is_agent: true }
+    ]
+    await flushPromises()
+    const menus = wrapper.findAll('tbody tr').map(row => row.findAll('button').at(-1)!)
+    expect(menus).toHaveLength(3)
+    const offered: boolean[] = []
+    for (const menu of menus) {
+      await menu.trigger('click')
+      await flushPromises()
+      const items = [...document.querySelectorAll<HTMLElement>('.v-overlay--active .v-list-item')]
+      const item = items.find(i => i.textContent?.includes('New Setup Link'))
+      offered.push(!!item)
+      item?.click()
+      await flushPromises()
+      if (item) expect(document.body.textContent).toContain('New setup link for Alice')
+      else await menu.trigger('click')
+      await flushPromises()
+      const cancel = [...document.querySelectorAll('button')].find(
+        b => b.textContent?.trim() === 'Cancel'
+      )
+      cancel?.click()
+      await flushPromises()
+    }
+    expect(offered).toEqual([true, false, false])
+    store.paginatedUsers = before
+    wrapper.unmount()
+  })
+
   it('recognises the signed-in admin own row', async () => {
     const auth = useAuthStore()
     auth.user = { id: 'u1' } as never
@@ -510,7 +546,9 @@ describe('UserProfile', () => {
       current_password: 'oldpassword',
       new_password: 'newpassword1'
     })
-    expect(showSuccess).toHaveBeenCalledWith('Password changed successfully')
+    expect(showSuccess).toHaveBeenCalledWith(
+      'Password changed. Sign in again with your new password.'
+    )
   })
 })
 

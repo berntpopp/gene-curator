@@ -70,6 +70,16 @@ export const usersApi = {
   },
 
   /**
+   * Issue a new password setup link, replacing any earlier one (admin only)
+   */
+  async issueSetupLink(userId: string): Promise<Schema<'PasswordSetupLink'>> {
+    const response = await apiClient.post<Schema<'PasswordSetupLink'>>(
+      `/users/${userId}/setup-link`
+    )
+    return response.data
+  },
+
+  /**
    * Activate user account
    */
   async activateUser(userId: string): Promise<MessageResponse> {

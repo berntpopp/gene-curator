@@ -44,6 +44,12 @@ const rows: { name: string; run: () => Promise<unknown>; method: Method; args: u
     args: ['/users/u1/password', { new_password: 'longpassword' }]
   },
   {
+    name: 'issueSetupLink',
+    run: () => usersApi.issueSetupLink('u1'),
+    method: 'post',
+    args: ['/users/u1/setup-link']
+  },
+  {
     name: 'activateUser',
     run: () => usersApi.activateUser('u1'),
     method: 'put',

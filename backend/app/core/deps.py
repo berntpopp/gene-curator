@@ -19,6 +19,7 @@ from app.core.security import (
     PAT_PREFIX,
     credentials_exception,
     inactive_user_exception,
+    is_current_session,
     verify_token,
 )
 from app.crud import personal_access_token as pat_crud
@@ -44,6 +45,7 @@ PAT_BLOCKED_OPERATIONS: tuple[tuple[str, str], ...] = (
     ("POST", "/api/v1/users/"),
     ("PUT", "/api/v1/users/{user_id}"),
     ("PUT", "/api/v1/users/{user_id}/password"),
+    ("POST", "/api/v1/users/{user_id}/setup-link"),
     ("PUT", "/api/v1/users/{user_id}/activate"),
     ("PUT", "/api/v1/users/{user_id}/deactivate"),
     ("DELETE", "/api/v1/users/{user_id}"),
@@ -54,8 +56,8 @@ PAT_BLOCKED_OPERATIONS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _token_user_id(db: Session, token: str, request: Request) -> str | None:
-    """User id behind a JWT access token or a live personal access token, else None.
+def _token_user(db: Session, token: str, request: Request) -> UserNew | None:
+    """User behind a JWT access token or a live personal access token, else None.
 
     A personal access token marks the request (request.state.personal_access_token).
     """
@@ -79,12 +81,15 @@ def _token_user_id(db: Session, token: str, request: Request) -> str | None:
             )
         request.state.personal_access_token = True
         request.state.token_scopes = list(scopes)
-        return user_id
+        return user_crud.get(db, id=user_id)
     payload = verify_token(token)
     if payload is None or payload.get("type") == "refresh":
         return None
     user_id_value: Any = payload.get("sub")
-    return user_id_value if isinstance(user_id_value, str) else None
+    if not isinstance(user_id_value, str):
+        return None
+    user = user_crud.get(db, id=user_id_value)
+    return user if user and is_current_session(payload, user.hashed_password) else None
 
 
 def get_current_user(
@@ -105,12 +110,7 @@ def get_current_user(
     Raises:
         HTTPException: If token is invalid, expired, revoked or user not found
     """
-    user_id = _token_user_id(db, credentials.credentials, request)
-    if user_id is None:
-        raise credentials_exception
-
-    # Get user from database
-    user = user_crud.get(db, id=user_id)
+    user = _token_user(db, credentials.credentials, request)
     if user is None:
         raise credentials_exception
 
@@ -243,12 +243,7 @@ def get_current_user_optional(
         return None
 
     try:
-        user_id = _token_user_id(db, credentials.credentials, request)
-        if user_id is None:
-            return None
-
-        # Get user from database
-        user = user_crud.get(db, id=user_id)
+        user = _token_user(db, credentials.credentials, request)
         if user is None or not user_crud.is_active(user):
             return None
     except Exception:

@@ -83,6 +83,10 @@
 
         <div class="text-center text-body-medium mt-4">
           <p class="mb-1">
+            Forgot your password, or has your setup link expired? Ask an administrator for a new
+            link.
+          </p>
+          <p class="mb-1">
             No account?
             <router-link :to="{ name: 'Register' }"
               >Ask your scope admin for an invitation</router-link

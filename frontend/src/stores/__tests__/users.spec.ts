@@ -13,6 +13,7 @@ vi.mock('@/api/users', () => ({
     createUser: vi.fn(),
     updateUser: vi.fn(),
     updateUserPassword: vi.fn(),
+    issueSetupLink: vi.fn(),
     activateUser: vi.fn(),
     deactivateUser: vi.fn(),
     deleteUser: vi.fn(),
@@ -284,6 +285,20 @@ describe('useUsersStore', () => {
       api.updateUserPassword.mockRejectedValue(new Error('net'))
       await expect(store.updateUserPassword('u1', 'x')).rejects.toThrow('net')
       expect(store.error).toBe('net')
+    })
+  })
+
+  describe('issueSetupLink', () => {
+    it('returns the link without keeping it, and records errors', async () => {
+      const store = useUsersStore()
+      const link = { setup_url: 'https://x/setup-password?token=t', expires_at: '2026-01-08' }
+      api.issueSetupLink.mockResolvedValue(link)
+      await expect(store.issueSetupLink('u1')).resolves.toEqual(link)
+      expect(JSON.stringify(store.$state)).not.toContain('token=t')
+
+      api.issueSetupLink.mockRejectedValue(withDetail('Agent account'))
+      await expect(store.issueSetupLink('u1')).rejects.toThrow('request failed')
+      expect(store.error).toBe('Agent account')
     })
   })
 

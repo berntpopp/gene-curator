@@ -103,6 +103,24 @@ def create_refresh_token(data: dict[str, Any]) -> str:
     return str(encoded_jwt)
 
 
+def password_fingerprint(hashed_password: str) -> str:
+    """JWT claim that stops matching when the password changes, which ends the session."""
+    return hashlib.sha256(hashed_password.encode()).hexdigest()[:16]
+
+
+def is_current_session(payload: dict[str, Any], hashed_password: str) -> bool:
+    """False once the password changed after sign-in; tokens without the claim pass."""
+    claim = payload.get("pwd")
+    return claim is None or claim == password_fingerprint(hashed_password)
+
+
+def password_setup_url(token: str) -> str:
+    """Page where the holder of a setup token chooses a password."""
+    return (
+        f"{settings.GENE_CURATOR_FRONTEND_URL.rstrip('/')}/setup-password?token={token}"
+    )
+
+
 # Personal access tokens: high-entropy random strings, so an unsalted sha256 is enough
 PAT_PREFIX = "gc_pat_"
 

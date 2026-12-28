@@ -3,6 +3,7 @@ User management API endpoints for admin users.
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from app.core.deps import (
 )
 from app.core.logging import get_logger
 from app.core.search_text import MAX_SEARCH, NO_NUL
+from app.core.security import password_setup_url
 from app.crud import personal_access_token as pat_crud
 from app.crud.user import user_crud
 from app.models import User
@@ -34,6 +36,11 @@ router = APIRouter()
 
 class PasswordUpdate(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordSetupLink(BaseModel):
+    setup_url: str = Field(description="Single-use link, shown only in this response")
+    expires_at: datetime
 
 
 @router.get("/", response_model=list[UserResponse])
@@ -211,6 +218,37 @@ async def update_user_password(
 
     user_crud.update_password(db=db, user_id=user_id, new_password=body.new_password)
     return {"message": "Password updated successfully"}
+
+
+@router.post(
+    "/{user_id}/setup-link",
+    response_model=PasswordSetupLink,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(reject_personal_access_token)],
+)
+def issue_password_setup_link(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin_user),
+) -> PasswordSetupLink:
+    """
+    Issue a new password setup link, replacing any earlier one (admin only).
+    """
+    user = user_crud.get(db=db, id=user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    if user.is_agent or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Setup links are only for active, non-agent accounts",
+        )
+
+    token, expires_at = user_crud.issue_password_setup_token(
+        db, user=user, issued_by_id=current_user.id
+    )
+    return PasswordSetupLink(setup_url=password_setup_url(token), expires_at=expires_at)
 
 
 @router.put("/{user_id}/activate", dependencies=[Depends(reject_personal_access_token)])

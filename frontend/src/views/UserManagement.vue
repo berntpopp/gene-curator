@@ -167,6 +167,12 @@
                 </template>
                 <v-list-item-title>Reset Password</v-list-item-title>
               </v-list-item>
+              <v-list-item v-if="item.is_active && !item.is_agent" @click="openSetupLink(item)">
+                <template #prepend>
+                  <v-icon>mdi-link-variant</v-icon>
+                </template>
+                <v-list-item-title>New Setup Link</v-list-item-title>
+              </v-list-item>
               <v-divider />
               <v-list-item
                 v-if="item.is_active"
@@ -307,6 +313,7 @@
     >
 
     <ResetPasswordDialog v-model="resetDialog" :user="resetTarget" @submit="performResetPassword" />
+    <SetupLinkDialog v-model="setupLinkDialog" :user="setupLinkTarget" />
 
     <UserDetailsDialog v-model="detailsDialog" :user="selectedUser" :activity="userActivity" />
 
@@ -331,6 +338,7 @@
   import { useScopesStore, type ScopeRecord, type ScopeRole } from '@/stores/scopes'
   import { readableApiError } from '@/utils/apiErrorText'
   import ResetPasswordDialog from '@/views/user-management/ResetPasswordDialog.vue'
+  import SetupLinkDialog from '@/views/user-management/SetupLinkDialog.vue'
   import UserDetailsDialog from '@/views/user-management/UserDetailsDialog.vue'
   import UserScopeRoles from '@/views/user-management/UserScopeRoles.vue'
   import { useUserScopeRoles } from '@/views/user-management/useUserScopeRoles'
@@ -397,6 +405,8 @@
   const userActivity = ref<Record<string, unknown> | null>(null)
   const resetDialog = ref(false)
   const resetTarget = ref<UserRecord | null>(null)
+  const setupLinkDialog = ref(false)
+  const setupLinkTarget = ref<UserRecord | null>(null)
   const userForm = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
 
   // Form data
@@ -589,6 +599,11 @@
   function resetPassword(user: UserRecord) {
     resetTarget.value = user
     resetDialog.value = true
+  }
+
+  function openSetupLink(user: UserRecord) {
+    setupLinkTarget.value = user
+    setupLinkDialog.value = true
   }
 
   async function performResetPassword(password: string) {

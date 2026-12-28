@@ -20,6 +20,8 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     credentials_exception,
+    is_current_session,
+    password_fingerprint,
     verify_token,
 )
 from app.crud.user import user_crud
@@ -37,6 +39,15 @@ from app.schemas.auth import (
 logger = get_logger(__name__)
 
 router = APIRouter()
+
+
+def _session_claims(user: User) -> dict[str, Any]:
+    return {
+        "sub": str(user.id),
+        "email": user.email,
+        "role": user.role.value,
+        "pwd": password_fingerprint(user.hashed_password),
+    }
 
 
 @router.post("/login", response_model=Token)
@@ -89,12 +100,10 @@ async def login(
     # Create tokens
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": str(user.id), "email": user.email, "role": user.role.value},
+        data=_session_claims(user),
         expires_delta=access_token_expires,
     )
-    refresh_token = create_refresh_token(
-        data={"sub": str(user.id), "email": user.email, "role": user.role.value}
-    )
+    refresh_token = create_refresh_token(data=_session_claims(user))
 
     return {
         "access_token": access_token,
@@ -122,18 +131,20 @@ async def refresh_token(
         raise credentials_exception
 
     user = user_crud.get(db, id=user_id)
-    if user is None or not user_crud.is_active(user):
+    if (
+        user is None
+        or not user_crud.is_active(user)
+        or not is_current_session(payload, user.hashed_password)
+    ):
         raise credentials_exception
 
     # Create new tokens
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": str(user.id), "email": user.email, "role": user.role.value},
+        data=_session_claims(user),
         expires_delta=access_token_expires,
     )
-    new_refresh_token = create_refresh_token(
-        data={"sub": str(user.id), "email": user.email, "role": user.role.value}
-    )
+    new_refresh_token = create_refresh_token(data=_session_claims(user))
 
     return {
         "access_token": access_token,
